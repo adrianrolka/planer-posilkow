@@ -1,6 +1,6 @@
 // Service worker: aplikacja działa offline.
 // Po każdej zmianie plików aplikacji podbij numer wersji, żeby telefony pobrały nową wersję.
-const VERSION = 'planer-v1';
+const VERSION = 'planer-v2';
 const SHELL = [
   './',
   './index.html',

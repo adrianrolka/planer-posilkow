@@ -95,6 +95,7 @@ var TYPES=['Śniadanie','II śniadanie','Obiad','Podwieczorek','Kolacja'];
 var UNITS=['g','kg','ml','l','szt','szt.','łyżka','łyżki','łyżeczka','łyżeczki','szklanka','szklanki','opak','opak.','plaster','plastry','ząbek','ząbki','garść','pęczek','szczypta','szczypty'];
 var L=['P','W','Ś','C','P','S','N'];
 var KEY='planer-posilkow-v1';
+var APP_VERSION='2';
 var S={recipes:[],plan:{},checked:{},goal:2000};
 /* ---------- Trwały zapis: IndexedDB (dużo miejsca, zdjęcia) + kopia w localStorage (bez zdjęć) ---------- */
 var DBP=null;
@@ -257,6 +258,7 @@ function recView(){
   h+='<p class="mute sm">Plik kopii zawiera wszystkie przepisy, zdjęcia i plan. Zapisz go np. na Dysku Google, w iCloud albo wyślij sobie mailem. Tym samym plikiem przeniesiesz dane na nowy telefon.</p>';
   h+='<div class="btns"><button class="p" data-a="export">Zapisz kopię do pliku</button><label class="lk" style="margin:0;padding:0"><span style="display:block;border:1px solid var(--line);border-radius:12px;padding:9px 12px;text-align:center;color:var(--ink);font-size:16px;cursor:pointer">Wczytaj kopię z pliku</span><input type="file" id="imp" accept=".json,application/json,text/plain" hidden></label></div>';
   h+='<details><summary class="sm">Kopia jako tekst (bez zdjęć)</summary><p class="mute sm">Przydatne do przeniesienia danych ze starej wersji strony: tam skopiuj tekst kopii i wklej go tutaj.</p><textarea id="bk">'+esc(JSON.stringify(S,noImg))+'</textarea><div class="row" style="margin-top:8px"><button data-a="copy">Kopiuj</button><button data-a="restore">Wczytaj kopię</button></div></details></div>';
+  h+='<p class="mute sm" style="text-align:center">Wersja aplikacji: '+APP_VERSION+'</p>';
   return h;
 }
 function editView(){
@@ -350,16 +352,39 @@ function mergeRecipes(o){
   if(added)save();
   return {added:added,skipped:skipped};
 }
+/* Odporne odczytanie JSON-a: znak BOM, białe znaki, strona HTML zamiast pliku, tekst wklejony z dopiskami */
+function parseJSONText(t){
+  t=String(t||'').replace(/^﻿/,'').trim();
+  if(!t)throw {kind:'empty'};
+  if(t.charAt(0)==='<')throw {kind:'html'};
+  try{return JSON.parse(t);}catch(e){
+    var a=t.indexOf('['),b=t.lastIndexOf(']'),c=t.indexOf('{'),d=t.lastIndexOf('}');
+    var s=(a>=0&&(c<0||a<c))?t.slice(a,b+1):t.slice(c,d+1);
+    if(s&&s!==t){try{return JSON.parse(s);}catch(e2){}}
+    throw {kind:'json'};
+  }
+}
+function jsonErrMsg(e,name){
+  var n=name?'Plik „'+name+'” ':'Ten tekst ';
+  if(e&&e.kind==='empty')return n+'jest pusty.';
+  if(e&&e.kind==='html')return n+'to strona internetowa, a nie plik z danymi. Prawdopodobnie zapisał się podgląd z Dysku lub maila. Otwórz plik i wybierz „Pobierz”, a potem wczytaj pobrany plik.';
+  return n+'jest uszkodzony albo niekompletny i nie da się go odczytać.';
+}
 function mergeMsg(m){return 'Dodano przepisy: '+m.added+(m.skipped?' (pominięto: '+m.skipped+')':'')+'.';}
 function importFile(f){
   var fr=new FileReader();
   fr.onload=function(){
-    var o;try{o=JSON.parse(fr.result);}catch(e){alert('Ten plik nie wygląda na kopię zapasową planera.');return;}
-    if(Array.isArray(o)||(o&&o.przepisy)){var m=mergeRecipes(o);toast(mergeMsg(m));render();return;}
+    var o;try{o=parseJSONText(fr.result);}catch(e){alert(jsonErrMsg(e,f.name));return;}
+    if(Array.isArray(o)||(o&&o.przepisy)){
+      try{var m=mergeRecipes(o);toast(mergeMsg(m));render();}catch(e){alert('Plik „'+f.name+'” nie zawiera przepisów w formacie planera.');}
+      return;
+    }
+    if(!(o&&(o.recipes||(o.app==='planer-posilkow'&&o.data)))){alert('Plik „'+f.name+'” nie zawiera ani kopii zapasowej, ani listy przepisów.');return;}
     if(!confirm('Wczytać kopię? Obecne przepisy i plan na tym urządzeniu zostaną zastąpione.'))return;
     try{applyBackup(o,false);toast('Kopia wczytana.');render();}catch(e){alert('Ten plik nie wygląda na kopię zapasową planera.');}
   };
-  fr.readAsText(f);
+  fr.onerror=function(){alert('Nie udało się odczytać pliku „'+f.name+'”. Spróbuj zapisać go najpierw w pamięci telefonu (Pobrane).');};
+  fr.readAsText(f,'utf-8');
 }
 function val(id){return document.getElementById(id).value;}
 document.addEventListener('click',function(ev){
@@ -394,11 +419,11 @@ document.addEventListener('click',function(ev){
   else if(a==='unchk'){S.checked={};save();}
   else if(a==='copy'){var ta=document.getElementById('bk');ta.select();try{navigator.clipboard.writeText(ta.value);}catch(e){document.execCommand('copy');}return;}
   else if(a==='restore'){
-    try{applyBackup(JSON.parse(val('bk')),true);toast('Kopia wczytana.');}catch(e){alert('Ten tekst nie wygląda na kopię zapasową.');return;}
+    try{applyBackup(parseJSONText(val('bk')),true);toast('Kopia wczytana.');}catch(e){alert('Ten tekst nie wygląda na kopię zapasową.');return;}
   }
   else if(a==='imprec'){
     var txt=val('imr').trim();if(!txt){alert('Najpierw wklej przepisy.');return;}
-    try{var mr=mergeRecipes(JSON.parse(txt));toast(mergeMsg(mr));}catch(e){alert('Nie udało się odczytać przepisów. Upewnij się, że wklejasz cały tekst, od [ do ].');return;}
+    try{var mr=mergeRecipes(parseJSONText(txt));toast(mergeMsg(mr));}catch(e){alert('Nie udało się odczytać przepisów. Upewnij się, że wklejasz cały tekst, od [ do ].');return;}
   }
   else if(a==='export'){exportFile();return;}
   else if(a==='install'){if(installEv){installEv.prompt();installEv.userChoice.then(function(){installEv=null;render();});}return;}
