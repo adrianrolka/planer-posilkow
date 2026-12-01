@@ -139,13 +139,6 @@ function migrate(){
   Object.keys(S.plan).forEach(function(d){if(S.plan[d]['Przekąska']){if(!S.plan[d]['II śniadanie'])S.plan[d]['II śniadanie']=S.plan[d]['Przekąska'];delete S.plan[d]['Przekąska'];}});
 }
 function toast(m){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true;},2500);}
-var SEEDS=[{id:'seed-korean-bbq',name:'Korean BBQ Chicken Wraps',type:'Obiad',por:1,kcal:'547',b:'31',t:'23',w:'52',ing:'250 g udka z kurczaka (bez kości i skóry)\n2 szczypty sól\n2 szczypty pieprz\n0,5 łyżeczki czosnek granulowany\n0,5 łyżki cebula suszona\n4 łyżeczki pasta gochujang\n2 ząbki czosnek\n1 łyżeczka sezam\n1 łyżeczka miód\n1,5 łyżki sos sojowy\n1 łyżeczka oliwa z oliwek\n40 g jogurt naturalny\n1 łyżka majonez light\n1 łyżeczka pasta paprykowa\n0,5 łyżeczki miód\n0,3 łyżeczki czosnek granulowany\n15 ml mleko\n0,5 szt ogórek\n0,5 szt marchew\n0,5 szt cebula czerwona\n1 łyżeczka sezam\n0,5 łyżki ocet ryżowy\n0,5 łyżki sos sriracha\n2 szt tortilla pełnoziarnista',desc:'1. Rozgrzej piekarnik do 200 °C (góra-dół).\n2. Wymieszaj kurczaka z marynatą: sól, pieprz, czosnek granulowany, suszona cebula, gochujang, przeciśnięty czosnek, sezam, miód i sos sojowy.\n3. Ogórka pokrój w cienkie półplasterki, marchew zetrzyj na grubej tarce, cebulę pokrój w piórka. Wymieszaj z sezamem, octem ryżowym i srirachą i odstaw.\n4. Do sosu wymieszaj jogurt, majonez, pastę paprykową, miód i czosnek granulowany, dolej trochę mleka do kremowej konsystencji.\n5. Kurczaka rozłóż na blasze z papierem, skrop oliwą i piecz bez przykrycia 25-30 minut, aż się zrumieni. Odstaw na 2-3 minuty i pokrój w paski.\n6. Tortille podgrzej na suchej patelni po 20-30 sekund z każdej strony. Posmaruj sosem, dodaj surówkę i kurczaka, zwiń ciasno i podawaj od razu.',img:''}];
-function addSeeds(){
-  S.seeded=S.seeded||[];
-  var seedAdded=false;
-  SEEDS.forEach(function(x){if(S.seeded.indexOf(x.id)<0){S.seeded.push(x.id);seedAdded=true;if(!S.recipes.some(function(r){return r.id===x.id;}))S.recipes.push(JSON.parse(JSON.stringify(x)));}});
-  return seedAdded;
-}
 function shrink(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.72));};im.onerror=function(){alert('Nie udało się wczytać tego zdjęcia.');};im.src=fr.result;};fr.readAsDataURL(file);}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function parseDate(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
@@ -412,8 +405,7 @@ function boot(){
   loadState().then(function(o){
     if(o)S=o;
     migrate();
-    var fresh=addSeeds();
-    if(fresh||o)save();
+    if(o)save();
     V.slide=firstPending(V.date);
     render();
     askPersist();
