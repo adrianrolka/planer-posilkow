@@ -248,6 +248,7 @@ function recView(){
     h+='<h2 style="margin-top:20px">'+t+'</h2>';
     list.forEach(function(x){h+='<button class="rc" data-a="view" data-v="'+x.id+'"><span class="t"><b>'+esc(x.name)+'</b><span class="mute sm">'+Math.round(num(x.kcal))+' kcal na porcję · '+x.por+' porcji</span></span>'+(x.img?'<img class="ph sm2" alt="" src="'+x.img+'">':'<span class="ph sm2 ph0" style="font-size:26px">🍽️</span>')+'</button>';});
   });
+  h+='<div class="card"><h2>Importuj przepisy</h2><p class="mute sm">Wklej listę przepisów. Zostaną dopisane do obecnych, a Twój plan i inne przepisy się nie zmienią. Przepisy, które już masz, zostaną pominięte.</p><textarea id="imr" placeholder="[{&quot;name&quot;: ...}]"></textarea><button class="pb" data-a="imprec" style="margin-top:8px">Dodaj przepisy</button></div>';
   h+=installCard();
   var lb=S.lastBackup,old=!lb||(Date.now()-lb)>14*864e5;
   h+='<div class="card"><h2>Dane i kopia zapasowa</h2>';
@@ -332,10 +333,29 @@ function applyBackup(o,keepImgs){
   if(!o.goal)o.goal=S.goal;
   S=o;migrate();save();setDate(V.date);
 }
+/* Dopisanie przepisów (bez ruszania planu). Przyjmuje tablicę przepisów, {przepisy:[...]} albo kopię zapasową. */
+function mergeRecipes(o){
+  if(o&&o.app==='planer-posilkow'&&o.data)o=o.data;
+  var list=Array.isArray(o)?o:o&&(o.przepisy||o.recipes);
+  if(!Array.isArray(list))throw new Error('bad');
+  var added=0,skipped=0,n=Date.now();
+  list.forEach(function(r){
+    if(!r||typeof r.name!=='string'||!r.name.trim()){skipped++;return;}
+    var dup=S.recipes.some(function(x){return (r.id&&x.id===r.id)||(x.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&x.type===r.type);});
+    if(dup){skipped++;return;}
+    var t=r.type==='Przekąska'?'II śniadanie':r.type;
+    S.recipes.push({id:String(r.id||('r'+(n++))),name:r.name.trim(),type:TYPES.indexOf(t)>=0?t:'Obiad',por:Math.max(1,Math.round(num(r.por))||1),kcal:String(r.kcal==null?'':r.kcal),b:String(r.b==null?'':r.b),t:String(r.t==null?'':r.t),w:String(r.w==null?'':r.w),ing:Array.isArray(r.ing)?r.ing.join('\n'):String(r.ing||''),desc:Array.isArray(r.desc)?r.desc.join('\n'):String(r.desc||''),img:typeof r.img==='string'&&r.img.indexOf('data:image/')===0?r.img:''});
+    added++;
+  });
+  if(added)save();
+  return {added:added,skipped:skipped};
+}
+function mergeMsg(m){return 'Dodano przepisy: '+m.added+(m.skipped?' (pominięto: '+m.skipped+')':'')+'.';}
 function importFile(f){
   var fr=new FileReader();
   fr.onload=function(){
     var o;try{o=JSON.parse(fr.result);}catch(e){alert('Ten plik nie wygląda na kopię zapasową planera.');return;}
+    if(Array.isArray(o)||(o&&o.przepisy)){var m=mergeRecipes(o);toast(mergeMsg(m));render();return;}
     if(!confirm('Wczytać kopię? Obecne przepisy i plan na tym urządzeniu zostaną zastąpione.'))return;
     try{applyBackup(o,false);toast('Kopia wczytana.');render();}catch(e){alert('Ten plik nie wygląda na kopię zapasową planera.');}
   };
@@ -375,6 +395,10 @@ document.addEventListener('click',function(ev){
   else if(a==='copy'){var ta=document.getElementById('bk');ta.select();try{navigator.clipboard.writeText(ta.value);}catch(e){document.execCommand('copy');}return;}
   else if(a==='restore'){
     try{applyBackup(JSON.parse(val('bk')),true);toast('Kopia wczytana.');}catch(e){alert('Ten tekst nie wygląda na kopię zapasową.');return;}
+  }
+  else if(a==='imprec'){
+    var txt=val('imr').trim();if(!txt){alert('Najpierw wklej przepisy.');return;}
+    try{var mr=mergeRecipes(JSON.parse(txt));toast(mergeMsg(mr));}catch(e){alert('Nie udało się odczytać przepisów. Upewnij się, że wklejasz cały tekst, od [ do ].');return;}
   }
   else if(a==='export'){exportFile();return;}
   else if(a==='install'){if(installEv){installEv.prompt();installEv.userChoice.then(function(){installEv=null;render();});}return;}

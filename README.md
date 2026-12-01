@@ -31,5 +31,13 @@ Repozytorium jest publiczne, ale zawiera tylko kod aplikacji. Twoje przepisy i p
 W starej stronie otwórz zakładkę Przepisy → Kopia zapasowa → **Kopiuj**.
 W nowej aplikacji wybierz Przepisy → „Kopia jako tekst” → wklej → **Wczytaj kopię**. Zdjęcia trzeba dodać ponownie.
 
+## Import przepisów
+Plik z listą przepisów (JSON) możesz dodać na dwa sposoby:
+- wklej jego zawartość w **Przepisy → Importuj przepisy → Dodaj przepisy**,
+- albo wybierz plik w **Wczytaj kopię z pliku**.
+
+Przepisy zostaną dopisane do Twoich, a plan się nie zmieni. Przepisy, które już masz, zostaną pominięte.
+Nie wrzucaj plików z przepisami do tego folderu: wszystko, co tu jest, trafia do publicznego repozytorium.
+
 ## Aktualizacja aplikacji
 Po zmianie plików podbij `VERSION` w `sw.js` (np. `planer-v2`) i wgraj pliki ponownie.
