@@ -1,0 +1,35 @@
+# Planer posiłków (aplikacja PWA)
+
+Pliki:
+- `index.html`: cała aplikacja
+- `manifest.webmanifest`: nazwa, ikona i tryb pełnoekranowy
+- `sw.js`: działanie bez internetu
+- `icons/`: ikony
+
+## Gdzie są dane
+Wszystko zostaje na telefonie, w pamięci przeglądarki (IndexedDB) i nic nie trafia na żaden serwer.
+Strona służy tylko do pobrania aplikacji.
+Kopię zapasową zrobisz w zakładce **Przepisy → Zapisz kopię do pliku**.
+
+## Publikacja (jednorazowo, za darmo): GitHub Pages
+Instalacja na telefonie wymaga adresu `https://`. Otwarcie pliku z dysku nie wystarczy.
+
+1. Załóż konto na github.com i utwórz nowe repozytorium **publiczne**, np. `planer`.
+2. Wybierz **Add file → Upload files** i przeciągnij całą zawartość tego folderu razem z folderem `icons`. Potem kliknij **Commit**.
+3. Otwórz **Settings → Pages → Branch: main / (root) → Save**.
+4. Po około minucie aplikacja będzie pod adresem `https://TWOJA-NAZWA.github.io/planer/`.
+
+Repozytorium jest publiczne, ale zawiera tylko kod aplikacji. Twoje przepisy i plan zostają na telefonie.
+
+## Instalacja na telefonie
+- **Android (Chrome):** otwórz adres, potem **⋮ → Zainstaluj aplikację**. Możesz też użyć przycisku w zakładce Przepisy.
+- **iPhone (Safari):** otwórz adres, potem **Udostępnij → Do ekranu początkowego**.
+  Na iPhonie dane są bezpieczne dopiero wtedy, gdy aplikacja działa z ekranu początkowego.
+  Zwykła karta Safari może je usunąć po kilku dniach nieużywania.
+
+## Przeniesienie danych ze starej wersji
+W starej stronie otwórz zakładkę Przepisy → Kopia zapasowa → **Kopiuj**.
+W nowej aplikacji wybierz Przepisy → „Kopia jako tekst” → wklej → **Wczytaj kopię**. Zdjęcia trzeba dodać ponownie.
+
+## Aktualizacja aplikacji
+Po zmianie plików podbij `VERSION` w `sw.js` (np. `planer-v2`) i wgraj pliki ponownie.
