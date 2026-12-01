@@ -95,7 +95,7 @@ var TYPES=['Śniadanie','II śniadanie','Obiad','Podwieczorek','Kolacja'];
 var UNITS=['g','kg','ml','l','szt','szt.','łyżka','łyżki','łyżeczka','łyżeczki','szklanka','szklanki','opak','opak.','plaster','plastry','ząbek','ząbki','garść','pęczek','szczypta','szczypty'];
 var L=['P','W','Ś','C','P','S','N'];
 var KEY='planer-posilkow-v1';
-var APP_VERSION='2';
+var APP_VERSION='5';
 var S={recipes:[],plan:{},checked:{},goal:2000};
 /* ---------- Trwały zapis: IndexedDB (dużo miejsca, zdjęcia) + kopia w localStorage (bez zdjęć) ---------- */
 var DBP=null;
@@ -138,6 +138,77 @@ function migrate(){
   S.plan=S.plan||{};S.checked=S.checked||{};
   S.recipes.forEach(function(r){if(r.type==='Przekąska')r.type='II śniadanie';});
   Object.keys(S.plan).forEach(function(d){if(S.plan[d]['Przekąska']){if(!S.plan[d]['II śniadanie'])S.plan[d]['II śniadanie']=S.plan[d]['Przekąska'];delete S.plan[d]['Przekąska'];}});
+  if(!S.auto||!Array.isArray(S.auto.types))S.auto={on:true,types:TYPES.slice()};
+  if(S.auto.until===undefined)S.auto.until=weekEmpty()?'':horizonEnd();
+}
+/* ---------- Plan automatyczny: losowe przepisy w pustych posiłkach ---------- */
+var AUTO_DAYS=7;
+function nearIds(t,d){var ids=[];for(var i=1;i<=2;i++){[addDays(d,-i),addDays(d,i)].forEach(function(x){var e=(S.plan[x]||{})[t];if(e)ids.push(e.id);});}return ids;}
+function pickRandom(t,d,exclude){
+  var list=S.recipes.filter(function(r){return r.type===t;});
+  if(!list.length)return null;
+  var avoid=nearIds(t,d);if(exclude)avoid.push(exclude);
+  var pool=list.filter(function(r){return avoid.indexOf(r.id)<0;});  /* bez powtórek w sąsiednich dniach */
+  if(!pool.length)pool=list.filter(function(r){return r.id!==exclude;});
+  if(!pool.length)pool=list;
+  return pool[Math.floor(Math.random()*pool.length)].id;
+}
+/* Losuje puste posiłki w dniach od..do. reroll: losuje też ponownie wcześniej wylosowane, niezjedzone. */
+function fillDays(from,to,reroll){
+  var n=0;
+  for(var d=from;d<=to;d=addDays(d,1)){
+    S.auto.types.forEach(function(t){
+      var e=(S.plan[d]||{})[t];
+      var empty=!e||!byId(e.id);
+      if(!empty&&!(reroll&&e.a&&e.e==null))return;
+      var id=pickRandom(t,d,reroll&&e?e.id:null);if(!id)return;
+      S.plan[d]=S.plan[d]||{};S.plan[d][t]={id:id,p:1,e:null,a:1};n++;
+    });
+  }
+  return n;
+}
+/* Plan obejmuje dziś i AUTO_DAYS kolejnych dni. */
+function horizonEnd(){return addDays(today,AUTO_DAYS);}
+/* Czy w danym dniu nie ma żadnego wybranego przepisu */
+function dayEmpty(d){var day=S.plan[d]||{};for(var j=0;j<TYPES.length;j++){var e=day[TYPES[j]];if(e&&byId(e.id))return false;}return true;}
+function weekEmpty(){for(var d=today;d<=horizonEnd();d=addDays(d,1))if(!dayEmpty(d))return false;return true;}
+/* S.auto.until = ostatni dzień, który był już zaplanowany automatycznie. */
+function markPlanned(){var end=horizonEnd();if(!S.auto.until||S.auto.until<end)S.auto.until=end;}
+/* Przy otwarciu i nowym dniu: losuje dni jeszcze nie planowane oraz dni całkiem puste,
+   tak żeby zawsze był plan na dziś i AUTO_DAYS kolejnych dni. Dni z choć jednym posiłkiem zostają bez zmian. */
+function autoOnOpen(){
+  if(!S.auto||!S.auto.on)return 0;
+  var end=horizonEnd(),before=S.auto.until,n=0;
+  for(var d=today;d<=end;d=addDays(d,1)){
+    if(dayEmpty(d)||!S.auto.until||d>S.auto.until)n+=fillDays(d,d);
+  }
+  markPlanned();
+  if(n||before!==S.auto.until)save();
+  return n;
+}
+/* Po imporcie przepisów: jednorazowo cały najbliższy tydzień (tylko puste posiłki). */
+function autoAfterImport(){
+  if(!S.auto||!S.auto.on)return 0;
+  var n=fillDays(today,horizonEnd());markPlanned();save();
+  return n;
+}
+/* Przycisk „Wylosuj ponownie”. */
+function autoReroll(){var n=fillDays(today,horizonEnd(),true);markPlanned();save();return n;}
+/* Usuwa wylosowane, niezjedzone posiłki danego typu od dziś (gdy typ zostanie wyłączony). */
+function autoClear(t){
+  Object.keys(S.plan).forEach(function(d){var e=S.plan[d][t];if(d>=today&&e&&e.a&&e.e==null)delete S.plan[d][t];});
+  save();
+}
+function autoCard(){
+  var A=S.auto,h='<div class="card"><h2>Plan automatyczny</h2>';
+  h+='<label class="chk" style="border:0"><input type="checkbox" data-a="autoon"'+(A.on?' checked':'')+'><span>Losuj posiłki na kolejne dni</span></label>';
+  if(A.on){
+    h+='<p class="mute sm" style="margin:6px 0 0">Które posiłki losować:</p>';
+    h+=TYPES.map(function(t){var c=S.recipes.filter(function(r){return r.type===t;}).length;return '<label class="chk"><input type="checkbox" data-a="autotype" data-v="'+t+'"'+(A.types.indexOf(t)>=0?' checked':'')+'><span>'+t+'</span><span class="mute sm" style="flex:0 0 auto">'+c+' przep.</span></label>';}).join('');
+    h+='<p class="mute sm">Plan zawsze obejmuje dziś i '+AUTO_DAYS+' kolejnych dni. Cały okres losuje się raz po imporcie przepisów. Potem przy otwarciu aplikacji losują się tylko dni całkiem puste, np. nowy dzień na końcu tygodnia. Dni, w których jest choć jeden posiłek, zostają bez zmian. Ten sam przepis nie trafi na sąsiednie dni, jeśli są inne do wyboru.</p>';
+    h+='<button data-a="reroll" style="width:100%">🎲 Wylosuj ponownie dziś i '+AUTO_DAYS+' kolejnych dni</button>';
+  }
+  return h+'</div>';
 }
 function toast(m){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true;},2500);}
 function shrink(file,cb){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.72));};im.onerror=function(){alert('Nie udało się wczytać tego zdjęcia.');};im.src=fr.result;};fr.readAsDataURL(file);}
@@ -195,7 +266,7 @@ function gauge(f,col){
   return '<svg viewBox="0 0 140 76" width="100%" aria-hidden="true">'+a+'</svg>';
 }
 function slide(t){
-  var e=(S.plan[V.date]||{})[t],r=e&&byId(e.id),s='<div class="sl"><div class="mute">'+t+'</div>';
+  var e=(S.plan[V.date]||{})[t],r=e&&byId(e.id),s='<div class="sl"><div class="mute">'+t+(r&&e.a?' <span class="sm">· 🎲 wylosowany</span>':'')+'</div>';
   if(r){
     var ef=e.e;
     s+='<div class="sr"><div><div class="nm">'+esc(r.name)+'</div><div class="mute sm">'+Math.round(num(r.kcal)*e.p)+' kcal B:'+r1(num(r.b)*e.p)+' g T: '+r1(num(r.t)*e.p)+' g W: '+r1(num(r.w)*e.p)+' g</div><button class="lk" data-a="view" data-v="'+r.id+'" data-p="'+e.p+'">Zobacz przepis ›</button>'+(ef==null?'':'<div class="st">'+(ef===0?'Pominięty':'Zjedzono: '+{1:'całość',0.5:'½',0.25:'¼'}[ef])+'</div>')+'</div>'+(r.img?'<img class="ph" alt="" src="'+r.img+'">':'<div class="ph ph0">🍽️</div>')+'</div>';
@@ -249,6 +320,7 @@ function recView(){
     h+='<h2 style="margin-top:20px">'+t+'</h2>';
     list.forEach(function(x){h+='<button class="rc" data-a="view" data-v="'+x.id+'"><span class="t"><b>'+esc(x.name)+'</b><span class="mute sm">'+Math.round(num(x.kcal))+' kcal na porcję · '+x.por+' porcji</span></span>'+(x.img?'<img class="ph sm2" alt="" src="'+x.img+'">':'<span class="ph sm2 ph0" style="font-size:26px">🍽️</span>')+'</button>';});
   });
+  h+=autoCard();
   h+='<div class="card"><h2>Importuj przepisy</h2><p class="mute sm">Wklej listę przepisów. Zostaną dopisane do obecnych, a Twój plan i inne przepisy się nie zmienią. Przepisy, które już masz, zostaną pominięte.</p><textarea id="imr" placeholder="[{&quot;name&quot;: ...}]"></textarea><button class="pb" data-a="imprec" style="margin-top:8px">Dodaj przepisy</button></div>';
   h+=installCard();
   var lb=S.lastBackup,old=!lb||(Date.now()-lb)>14*864e5;
@@ -350,7 +422,7 @@ function mergeRecipes(o){
     added++;
   });
   if(added)save();
-  return {added:added,skipped:skipped};
+  return {added:added,skipped:skipped,filled:added?autoAfterImport():0};
 }
 /* Odporne odczytanie JSON-a: znak BOM, białe znaki, strona HTML zamiast pliku, tekst wklejony z dopiskami */
 function parseJSONText(t){
@@ -370,7 +442,7 @@ function jsonErrMsg(e,name){
   if(e&&e.kind==='html')return n+'to strona internetowa, a nie plik z danymi. Prawdopodobnie zapisał się podgląd z Dysku lub maila. Otwórz plik i wybierz „Pobierz”, a potem wczytaj pobrany plik.';
   return n+'jest uszkodzony albo niekompletny i nie da się go odczytać.';
 }
-function mergeMsg(m){return 'Dodano przepisy: '+m.added+(m.skipped?' (pominięto: '+m.skipped+')':'')+'.';}
+function mergeMsg(m){return 'Dodano przepisy: '+m.added+(m.skipped?' (pominięto: '+m.skipped+')':'')+'.'+(m.filled?' Wylosowano posiłków w planie: '+m.filled+'.':'');}
 function importFile(f){
   var fr=new FileReader();
   fr.onload=function(){
@@ -395,6 +467,7 @@ document.addEventListener('click',function(ev){
   else if(a==='day'){setDate(v);}
   else if(a==='pick'){V.pick=V.pick===t?null:t;V.eat=null;}
   else if(a==='set'){setSlot(V.date,t,v);V.pick=null;}
+  else if(a==='reroll'){if(!confirm('Wylosować ponownie posiłki na dziś i '+AUTO_DAYS+' kolejnych dni? Ręcznie wybrane i zjedzone posiłki zostaną bez zmian.'))return;var rn=autoReroll();toast(rn?'Wylosowano posiłków: '+rn+'.':'Nie było czego losować.');}
   else if(a==='skip'){var sn=S.plan[V.date][t];sn.e=sn.e===0?null:0;V.eat=null;save();}
   else if(a==='eatopen'){V.eat=V.eat===t?null:t;V.pick=null;}
   else if(a==='eat'){var en=S.plan[V.date][t],nv=+v;en.e=(en.e===nv)?null:nv;V.eat=null;save();}
@@ -436,6 +509,8 @@ document.addEventListener('change',function(ev){
   else if(el.id==='sf'&&el.value){V.from=el.value;render();}
   else if(el.id==='st'&&el.value){V.to=el.value;render();}
   else if(el.id==='imp'&&el.files&&el.files[0]){importFile(el.files[0]);el.value='';}
+  else if(el.dataset&&el.dataset.a==='autoon'){S.auto.on=el.checked;save();if(el.checked){var fo=autoOnOpen();if(fo)toast('Wylosowano posiłków: '+fo+'.');}render();}
+  else if(el.dataset&&el.dataset.a==='autotype'){var at=el.dataset.v,ai=S.auto.types.indexOf(at);if(el.checked&&ai<0)S.auto.types.push(at);if(!el.checked&&ai>=0){S.auto.types.splice(ai,1);autoClear(at);}save();render();}
   else if(el.dataset&&el.dataset.a==='chk'){var k=el.dataset.v;if(el.checked)S.checked[k]=1;else delete S.checked[k];save();render();}
 });
 document.addEventListener('scroll',function(ev){
@@ -448,13 +523,14 @@ document.addEventListener('scroll',function(ev){
 /* Aplikacja otwarta przez noc: odśwież "dzisiaj" po powrocie */
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible')return;
-  var n=iso(new Date());if(n!==today){var wasToday=V.date===today;today=n;if(wasToday)setDate(n);if(!V.edit)render();}
+  var n=iso(new Date());if(n!==today){var wasToday=V.date===today;today=n;autoOnOpen();if(wasToday)setDate(n);if(!V.edit)render();}
 });
 function boot(){
   loadState().then(function(o){
     if(o)S=o;
     migrate();
     if(o)save();
+    autoOnOpen();
     V.slide=firstPending(V.date);
     render();
     askPersist();

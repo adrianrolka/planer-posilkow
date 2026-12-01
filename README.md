@@ -39,5 +39,13 @@ Plik z listą przepisów (JSON) możesz dodać na dwa sposoby:
 Przepisy zostaną dopisane do Twoich, a plan się nie zmieni. Przepisy, które już masz, zostaną pominięte.
 Nie wrzucaj plików z przepisami do tego folderu: wszystko, co tu jest, trafia do publicznego repozytorium.
 
+## Plan automatyczny
+Plan zawsze obejmuje dziś i 7 kolejnych dni.
+Cały ten okres losuje się raz po imporcie przepisów.
+Potem przy otwarciu aplikacji losują się tylko dni całkiem puste, np. nowy dzień na końcu tygodnia.
+Dni, w których jest choć jeden posiłek, zostają bez zmian.
+Ustawienia są w zakładce **Przepisy → Plan automatyczny**: włączenie, wybór typów posiłków i przycisk ponownego losowania.
+Przycisk **Zmień** przy posiłku pokazuje listę przepisów danego typu do wyboru, bez losowania.
+
 ## Aktualizacja aplikacji
 Po zmianie plików podbij `VERSION` w `sw.js` (np. `planer-v2`) i wgraj pliki ponownie.
