@@ -11,14 +11,6 @@ Wszystko zostaje na telefonie, w pamięci przeglądarki (IndexedDB) i nic nie tr
 Strona służy tylko do pobrania aplikacji.
 Kopię zapasową zrobisz w zakładce **Przepisy → Zapisz kopię do pliku**.
 
-## Publikacja (jednorazowo, za darmo): GitHub Pages
-Instalacja na telefonie wymaga adresu `https://`. Otwarcie pliku z dysku nie wystarczy.
-
-1. Załóż konto na github.com i utwórz nowe repozytorium **publiczne**, np. `planer`.
-2. Wybierz **Add file → Upload files** i przeciągnij całą zawartość tego folderu razem z folderem `icons`. Potem kliknij **Commit**.
-3. Otwórz **Settings → Pages → Branch: main / (root) → Save**.
-4. Po około minucie aplikacja będzie pod adresem `https://TWOJA-NAZWA.github.io/planer/`.
-
 Repozytorium jest publiczne, ale zawiera tylko kod aplikacji. Twoje przepisy i plan zostają na telefonie.
 
 ## Instalacja na telefonie
@@ -46,6 +38,3 @@ Potem przy otwarciu aplikacji losują się tylko dni całkiem puste, np. nowy dz
 Dni, w których jest choć jeden posiłek, zostają bez zmian.
 Ustawienia są w zakładce **Przepisy → Plan automatyczny**: włączenie, wybór typów posiłków i przycisk ponownego losowania.
 Przycisk **Zmień** przy posiłku pokazuje listę przepisów danego typu do wyboru, bez losowania.
-
-## Aktualizacja aplikacji
-Po zmianie plików podbij `VERSION` w `sw.js` (np. `planer-v2`) i wgraj pliki ponownie.
