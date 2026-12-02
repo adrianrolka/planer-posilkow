@@ -95,7 +95,7 @@ var TYPES=['Śniadanie','II śniadanie','Obiad','Podwieczorek','Kolacja'];
 var UNITS=['g','kg','ml','l','szt','szt.','łyżka','łyżki','łyżeczka','łyżeczki','szklanka','szklanki','opak','opak.','plaster','plastry','ząbek','ząbki','garść','pęczek','szczypta','szczypty'];
 var L=['P','W','Ś','C','P','S','N'];
 var KEY='planer-posilkow-v1';
-var APP_VERSION='5';
+var APP_VERSION='6';
 var S={recipes:[],plan:{},checked:{},goal:2000};
 /* ---------- Trwały zapis: IndexedDB (dużo miejsca, zdjęcia) + kopia w localStorage (bez zdjęć) ---------- */
 var DBP=null;
@@ -266,7 +266,7 @@ function gauge(f,col){
   return '<svg viewBox="0 0 140 76" width="100%" aria-hidden="true">'+a+'</svg>';
 }
 function slide(t){
-  var e=(S.plan[V.date]||{})[t],r=e&&byId(e.id),s='<div class="sl"><div class="mute">'+t+(r&&e.a?' <span class="sm">· 🎲 wylosowany</span>':'')+'</div>';
+  var e=(S.plan[V.date]||{})[t],r=e&&byId(e.id),s='<div class="sl"><div class="mute">'+t+'</div>';
   if(r){
     var ef=e.e;
     s+='<div class="sr"><div><div class="nm">'+esc(r.name)+'</div><div class="mute sm">'+Math.round(num(r.kcal)*e.p)+' kcal B:'+r1(num(r.b)*e.p)+' g T: '+r1(num(r.t)*e.p)+' g W: '+r1(num(r.w)*e.p)+' g</div><button class="lk" data-a="view" data-v="'+r.id+'" data-p="'+e.p+'">Zobacz przepis ›</button>'+(ef==null?'':'<div class="st">'+(ef===0?'Pominięty':'Zjedzono: '+{1:'całość',0.5:'½',0.25:'¼'}[ef])+'</div>')+'</div>'+(r.img?'<img class="ph" alt="" src="'+r.img+'">':'<div class="ph ph0">🍽️</div>')+'</div>';
