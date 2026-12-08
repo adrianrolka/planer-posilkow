@@ -95,7 +95,7 @@ var TYPES=['Śniadanie','II śniadanie','Obiad','Podwieczorek','Kolacja'];
 var UNITS=['g','kg','ml','l','szt','szt.','łyżka','łyżki','łyżeczka','łyżeczki','szklanka','szklanki','opak','opak.','plaster','plastry','ząbek','ząbki','garść','pęczek','szczypta','szczypty'];
 var L=['P','W','Ś','C','P','S','N'];
 var KEY='planer-posilkow-v1';
-var APP_VERSION='7';
+var APP_VERSION='8';
 var S={recipes:[],plan:{},checked:{},goal:2000};
 /* ---------- Trwały zapis: IndexedDB (dużo miejsca, zdjęcia) + kopia w localStorage (bez zdjęć) ---------- */
 var DBP=null;
@@ -238,10 +238,15 @@ function parseIng(text){
   });
 }
 function r2(n){return Math.round(n*100)/100;}
-function fmtG(q,u){if(u==='g'&&q>=1000)return r2(q/1000)+' kg';if(u==='ml'&&q>=1000)return r2(q/1000)+' l';return r2(q)+' '+u;}
+/* Liczba po polsku: do 2 miejsc po przecinku, z przecinkiem */
+function plN(n){return String(r2(n)).replace('.',',');}
+var UNIT_FULL={szt:'sztuka',opak:'opakowanie'};
+function fmtG(q,u){if(u==='g'&&q>=1000)return plN(q/1000)+' kg';if(u==='ml'&&q>=1000)return plN(q/1000)+' l';return plN(q)+' '+u;}
+/* Np. "100 g" albo "0,5 x sztuka (100 g)" */
 function fmtQ(q,u,g,gu){
   if((u==='g'||u==='ml')&&q)return fmtG(q,u)+' ';
-  return (q?r2(q)+' ':'')+(u?u+' ':'')+(g!=null?'('+fmtG(g,gu||'g')+') ':'');
+  if(!q)return (u?u+' ':'')+(g!=null?'('+fmtG(g,gu||'g')+') ':'');
+  return plN(q)+(u?' x '+(UNIT_FULL[u]||u):'')+' '+(g!=null?'('+fmtG(g,gu||'g')+') ':'');
 }
 function dayEntries(d){var day=S.plan[d]||{};return TYPES.map(function(t){var e=day[t];var r=e&&byId(e.id);return r?{t:t,r:r,p:e.p,e:e.e==null?null:e.e}:null;}).filter(Boolean);}
 function setSlot(d,t,id){S.plan[d]=S.plan[d]||{};var old=S.plan[d][t];S.plan[d][t]={id:id,p:old?old.p:1,e:null};save();}
@@ -371,7 +376,7 @@ function shopView(){
   var list=shopList();
   if(!list.length)h+='<p class="mute">Brak składników w wybranych dniach. Zaplanuj posiłki w zakładce Dziennik.</p>';
   else{
-    h+='<div class="card">'+list.map(function(i){var on=S.checked[i.k];return '<label class="chk'+(on?' done':'')+'"><input type="checkbox" data-a="chk" data-v="'+esc(i.k)+'"'+(on?' checked':'')+'><span>'+esc(i.n)+'</span><span class="mute" style="flex:0 0 auto">'+fmtQ(i.q,i.u,i.gx?null:i.g,i.gu).trim()+'</span></label>';}).join('')+'</div>';
+    h+='<div class="card">'+list.map(function(i){var on=S.checked[i.k];return '<label class="chk'+(on?' done':'')+'"><input type="checkbox" data-a="chk" data-v="'+esc(i.k)+'"'+(on?' checked':'')+'><span><b style="font-weight:600">'+esc(i.n)+'</b><br><span class="mute">'+fmtQ(i.q,i.u,i.gx?null:i.g,i.gu).trim()+'</span></span></label>';}).join('')+'</div>';
     h+='<button data-a="unchk" style="width:100%">Wyczyść zaznaczenia</button>';
   }
   return h;
